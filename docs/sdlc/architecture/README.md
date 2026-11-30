@@ -5,101 +5,215 @@
 <!-- sdlc:auto:start narrative -->
 ## Overview
 
-### ARCH-000 · approved · source: architecture:summary
+### ARCH-SUM-001 · approved · source: architecture:summary
 
-PMS23 is approved (v1) as a lightweight internal performance management system for one mid-size org (200-1,000 employees), built as a React 19 SPA over a FastAPI REST backend with PostgreSQL as source of truth.
+PMS23 is a single-region AWS deployment: React 19 SPA, FastAPI 0.115 REST backend, PostgreSQL 16, Redis for cache+queue, SendGrid for email, serving one organisation of 200-1,000 employees.
 
-Overall architecture: responsive React 19 SPA talking to FastAPI 0.115 REST API; PostgreSQL 16 holds relational HR/performance data (users, reporting lines, goals cascaded from objectives, check-ins, praise, notifications, audit trail). Redis serves two roles: cache for executive/HR analytics dashboards, and queue backing a background worker for due-date/check-in reminders. Emails go through SendGrid; on email failure the in-app notification is still created and the failure is logged. RBAC (employee, manager, HR admin, executive read-only) gates every endpoint. Hosted in a single AWS region to satisfy data-residency and GDPR-style obligations (export, delete/anonymise, audit).
+Role-based access control (employee, manager, HR admin, executive read-only) gates every endpoint. Redis caches analytics dashboards and backs a queue for a background worker that sends due-date/check-in reminders; if email fails, the in-app notification is still created and the failure logged. Single AWS region chosen to meet data-residency and GDPR-style obligations (export, delete/anonymise, audit). Architecture version 1, status approved.
 
-### ARCH-001 · approved · source: architecture:components:frontend
+**Related:** REQ-STACK-001, REQ-SERVICES-001
 
-Web App (SPA) built in React 19 is the single responsive UI for all roles, covering login, goal trackers, dashboards, check-ins, praise, and executive analytics.
+### ARCH-COMP-001 · approved · source: architecture:components:frontend
 
-Component: Web App (SPA), React 19. Responsibilities: renders login, goal trackers with progress bars, personal and team dashboards, check-ins, praise, and executive analytics; enforces role-appropriate navigation; renders empty states. Chosen as a responsive SPA served via S3+CloudFront.
+Web App (SPA) built in React 19: login, goal trackers with progress bars, personal/team dashboards, check-ins, praise and executive analytics.
 
-### ARCH-002 · approved · source: architecture:components:backend_api
+Enforces role-appropriate navigation and renders empty states.
 
-Performance Management API (FastAPI 0.115) is the single REST backend implementing auth, RBAC, HR data, goals, check-ins, notifications, praise, dashboards, audit logging and GDPR export/delete.
+**Related:** REQ-STACK-001
 
-Component: backend_api, FastAPI 0.115. Implements authentication, RBAC, employee and reporting-line management, goals and objectives, progress and check-ins, notifications, praise, dashboards, audit logging, and GDPR export/delete.
+### ARCH-COMP-002 · approved · source: architecture:components:backend_api
 
-### ARCH-003 · approved · source: architecture:components:worker
+Performance Management API (FastAPI 0.115): the REST API implementing authentication, RBAC, employee/reporting-line management, goals/objectives, progress/check-ins, notifications, praise, dashboards, audit logging and GDPR export/delete.
 
-Reminder & Notification Worker (arq on FastAPI codebase, Python 3.12) runs scheduled reminder jobs and sends notifications/emails outside the request path.
+Single backend service exposing all endpoints listed under ARCH-API-001..005.
 
-Component: worker. Processes scheduled due-date/overdue check-in reminders, creates in-app notifications, and sends emails via SendGrid; logs email failures without losing the in-app notification.
+**Related:** REQ-STACK-001
 
-### ARCH-004 · approved · source: architecture:components:database
+### ARCH-COMP-003 · approved · source: architecture:components:worker
 
-PostgreSQL 16 is the relational system of record for all HR and performance data, including the audit trail.
+Reminder & Notification Worker (arq worker on the FastAPI codebase, Python 3.12): processes scheduled due-date/overdue check-in reminders.
 
-Component: database, PostgreSQL 16. Stores all relational HR/performance data with referential integrity, supports aggregate queries for dashboards, provides encryption at rest, and is the source of truth for the audit trail.
+Creates in-app notifications and sends emails via SendGrid; logs failures without losing the in-app notification.
 
-### ARCH-005 · approved · source: architecture:components:cache
+**Related:** REQ-SERVICES-001
 
-Dashboard Cache (Redis 7) speeds up aggregated dashboard and team-view results during the appraisal period.
+### ARCH-COMP-004 · approved · source: architecture:components:database
 
-Component: cache, Redis 7. Caches aggregated dashboard/team-view results to keep analytics fast during appraisal periods; falls back to PostgreSQL on cache miss (see critical path ARCH-012).
+Relational Database (PostgreSQL 16): stores all relational HR and performance data with referential integrity and encryption at rest.
 
-### ARCH-006 · approved · source: architecture:components:queue
+Supports aggregate queries for dashboards; source of truth for the audit trail.
 
-Job Queue (Redis 7) holds scheduled and batched reminder jobs so email/notification work runs outside the request path.
+**Related:** REQ-STACK-001
 
-Component: queue, Redis 7. Separate logical role from the dashboard cache (same Redis 7 technology) dedicated to holding scheduled/batched reminder jobs for the worker.
+### ARCH-COMP-005 · approved · source: architecture:components:cache
 
-### ARCH-007 · approved · source: architecture:components:email
+Dashboard Cache (Redis 7): caches aggregated dashboard/team-view results to keep analytics fast during the appraisal period.
 
-Transactional Email via SendGrid sends reminder, password-reset and feedback emails to internal users.
+Falls back to a PostgreSQL aggregate query and repopulates on a cache miss (see ARCH-CP-004).
 
-Component: email, SendGrid (SaaS). Sends reminder, password-reset and feedback emails; chosen for deliverability suited to an internal audience.
+**Related:** REQ-SERVICES-001
 
-### ARCH-008 · approved · source: architecture:critical_paths:Login and role-based access
+### ARCH-COMP-006 · approved · source: architecture:components:queue
 
-Login issues a role-carrying JWT after verifying a hashed password, with a generic failure error, and every subsequent request is authorised by role and reporting line.
+Job Queue (Redis 7): holds scheduled and batched reminder jobs so email/notification work runs out of the request path.
 
-Critical path: User submits email/password; backend verifies hashed password, issues a JWT carrying the role, and returns a generic error on any failure without revealing which field was wrong. Subsequent requests are authorised per role and reporting line.
+Feeds the Reminder & Notification Worker (ARCH-COMP-003).
 
-### ARCH-009 · approved · source: architecture:critical_paths:Due-date and check-in reminders
+**Related:** REQ-SERVICES-001
 
-A scheduled sweep enqueues reminder jobs for goals due soon or overdue check-ins; the worker always records an in-app notification and attempts email, logging any send failure.
+### ARCH-COMP-007 · approved · source: architecture:components:email
 
-Critical path: A scheduled sweep enqueues reminder jobs for goals due soon or with overdue check-ins; the worker always creates an in-app notification, then attempts a SendGrid email and logs any failure so nothing is silently lost.
+Transactional Email (SendGrid): sends reminder, password-reset and feedback emails with good deliverability for an internal audience.
 
-### ARCH-010 · approved · source: architecture:critical_paths:Reporting-line change with cycle prevention
+Used by the worker (reminders) and the API (password reset, praise notifications).
 
-HR admin can reassign an employee's manager; the service blocks reassignments that would create a reporting cycle and records an audit entry.
+**Related:** REQ-SERVICES-001
 
-Critical path: HR admin sets or reassigns an employee's manager; the service rejects assignments that would create a cycle, updates access so the previous manager loses visibility, and writes an audit entry.
+### ARCH-CP-001 · approved · source: architecture:critical_path:login
 
-### ARCH-011 · approved · source: architecture:critical_paths:Personal dashboard with cached aggregates
+Login and role-based access: credentials are verified, a JWT carrying the role is issued, and failures return a generic error.
 
-The personal dashboard serves goal progress and due-date flags from Redis cache first, falling back to a PostgreSQL aggregate query on a cache miss and repopulating the cache.
+User submits email/password; backend verifies hashed password, issues a JWT carrying the role, and returns a generic error on any failure without revealing which field was wrong. Subsequent requests are authorised per role and reporting line.
 
-Critical path: Employee opens their dashboard; the backend serves goal progress and due-date flags from the Redis cache, falling back to a PostgreSQL aggregate query and repopulating the cache on a miss.
+### ARCH-CP-002 · approved · source: architecture:critical_path:reminders
 
-### ARCH-012 · approved · source: architecture:entities
+Due-date and check-in reminders: a scheduled sweep enqueues reminder jobs; the worker always creates an in-app notification and attempts email, logging failures.
 
-Eight relational entities define the data model: users, objectives, goals, check_ins, praise, notifications, password_reset_tokens, and audit_log.
+A scheduled sweep enqueues reminder jobs for goals due soon or with overdue check-ins; the worker always creates an in-app notification, then attempts a SendGrid email and logs any failure so nothing is silently lost.
 
-Entities and key fields: users(id, name, email, password_hash, role, manager_id, is_active, anonymised_at, created_at, updated_at); objectives(id, title, description, level, owner_id, created_at); goals(id, owner_id, created_by, parent_objective_id, title, description, target_metric, progress_type, progress_percent, status, check_in_interval_days, due_date, completed_at, created_at, updated_at); check_ins(id, goal_id, author_id, note, created_at); praise(id, sender_id, recipient_id, message, created_at); notifications(id, user_id, type, message, is_read, email_status, created_at); password_reset_tokens(id, user_id, token_hash, expires_at, used_at, created_at); audit_log(id, actor_id, entity_type, entity_id, action, changes, created_at).
+**Related:** ARCH-COMP-003, ARCH-COMP-006, ARCH-COMP-007
 
-### ARCH-013 · approved · source: architecture:endpoints
+### ARCH-CP-003 · approved · source: architecture:critical_path:reporting_line
 
-The REST API defines 23 endpoints covering auth, employee/reporting-line management, GDPR export/delete, audit log, goals/objectives/check-ins, dashboards/analytics, praise, and notifications.
+Reporting-line change with cycle prevention: HR admin reassigns a manager; cyclical assignments are rejected, access updates, and an audit entry is written.
 
-Auth: POST /auth/login (JWT + role, generic failure error), POST /auth/logout, POST /auth/password-reset/request, POST /auth/password-reset/confirm. Employees: POST /employees, PUT /employees/{id}, POST /employees/{id}/deactivate, PUT /employees/{id}/manager (cycle rejection), GET /employees/{id}/export, DELETE /employees/{id}/personal-data (GDPR, audited). Audit: GET /audit-log. Goals/objectives: POST /goals, GET /goals, PUT /goals/{id}, PATCH /goals/{id}/progress (auto-complete at 100%/Completed), POST /goals/{id}/check-ins, GET /goals/{id}/check-ins, GET /objectives. Dashboards/analytics: GET /dashboard/me (cached), GET /dashboard/team (cached), GET /analytics (executive read-only). Praise: POST /praise, GET /praise/received. Notifications: GET /notifications, PATCH /notifications/{id}/read.
+HR admin sets or reassigns an employee's manager; the service rejects assignments that would create a cycle, updates access so the previous manager loses visibility, and writes an audit entry.
 
-### ARCH-014 · approved · source: architecture:deployment_nodes
+### ARCH-CP-004 · approved · source: architecture:critical_path:dashboard_cache
 
-Deployment is single-region AWS: CloudFront/S3 for the SPA, ECS Fargate for the API and worker containers, RDS for PostgreSQL, ElastiCache for Redis, and SendGrid as an external SaaS dependency.
+Personal dashboard with cached aggregates: dashboard reads from Redis cache, falling back to a PostgreSQL aggregate query on a cache miss and repopulating the cache.
 
-Nodes: Web App - React 19 SPA served via S3 + CloudFront (single region, static build). API Service - FastAPI 0.115/Uvicorn, Python 3.12 container on ECS Fargate. Reminder Worker - arq worker on the same FastAPI codebase, Python 3.12 container on ECS Fargate. PostgreSQL - Amazon RDS for PostgreSQL 16, managed, encryption at rest, single region. Redis - Amazon ElastiCache for Redis 7 (cache + queue), managed, single region. SendGrid - external transactional email SaaS API.
+Employee opens their dashboard; the backend serves goal progress and due-date flags from the Redis cache, falling back to a PostgreSQL aggregate query and repopulating the cache on a miss.
 
-### ARCH-015 · approved · source: architecture:technology_decisions
+**Related:** ARCH-COMP-005, ARCH-COMP-004
 
-Key technology choices: React 19 frontend, FastAPI 0.115 backend, PostgreSQL 16 database, and AWS single-region cloud hosting, each selected over named alternatives for stated reasons.
+### ARCH-DATA-001 · approved · source: architecture:entities
 
-Frontend: React 19 (vs Vue, Angular) - chosen to build the four interaction-heavy surfaces (goal trackers, multi-step forms, dashboards, praise threads) as a responsive SPA on CloudFront, citing widest developer pool for a tight deadline. Backend: FastAPI 0.115 (vs Django REST Framework, Express) - chosen to express RBAC, configurable goal/check-in rules and the audit trail clearly, with Pydantic validation enforcing permission/form checks before writes. Database: PostgreSQL 16 (vs MySQL, SQL Server) - chosen to enforce the relational model (reporting lines, cascaded goals, objectives, check-ins) and run dashboard aggregates reliably; jsonb stores audit change-sets, row-level control suits sensitive HR data. Cloud: AWS (vs Azure, GCP) - chosen for single-region RDS/ElastiCache/ECS giving dependable hosting, backups, access controls and data-residency for one organisation's HR data.
+Core relational data model: users, objectives, goals, check-ins, praise, password-reset tokens, notifications and an audit log.
+
+- users: id, name, email, password_hash, role, manager_id, is_active, anonymised_at, created_at, updated_at
+- objectives: id, title, description, level, owner_id, created_at
+- goals: id, owner_id, created_by, parent_objective_id, title, description, target_metric, progress_type, progress_percent, status, check_in_interval_days, due_date, completed_at, created_at, updated_at
+- check_ins: id, goal_id, author_id, note, created_at
+- praise: id, sender_id, recipient_id, message, created_at
+- notifications: id, user_id, type, message, is_read, email_status, created_at
+- password_reset_tokens: id, user_id, token_hash, expires_at, used_at, created_at
+- audit_log: id, actor_id, entity_type, entity_id, action, changes, created_at
+
+**Related:** ARCH-COMP-004
+
+### ARCH-API-001 · approved · source: architecture:endpoints:auth
+
+Auth endpoints: login, logout, and password reset request/confirm.
+
+- POST /auth/login -- authenticate with email/password; returns JWT and role; generic error on failure.
+- POST /auth/logout -- end the current session.
+- POST /auth/password-reset/request -- send a time-limited reset link to a registered email.
+- POST /auth/password-reset/confirm -- set a new password with a valid, unused, unexpired token.
+
+**Related:** ARCH-CP-001
+
+### ARCH-API-002 · approved · source: architecture:endpoints:employees
+
+Employee, reporting-line and data-protection endpoints managed by HR admins.
+
+- POST /employees -- create an employee record (name, email, role).
+- PUT /employees/{id} -- edit an employee record.
+- POST /employees/{id}/deactivate -- deactivate so they can no longer log in while keeping history.
+- PUT /employees/{id}/manager -- set/reassign a manager, rejecting cycles.
+- GET /employees/{id}/export -- export an individual's personal and performance data.
+- DELETE /employees/{id}/personal-data -- delete/anonymise identifying data on an approved request; writes audit entry.
+- GET /audit-log -- view who changed what and when.
+
+**Related:** ARCH-CP-003
+
+### ARCH-API-003 · approved · source: architecture:endpoints:goals
+
+Goal and objective endpoints covering creation, editing, progress, check-ins and cascading.
+
+- POST /goals -- create a goal (self or, for managers, a direct report); optional parent objective.
+- GET /goals -- list goals visible to the caller per role and reporting line.
+- PUT /goals/{id} -- edit a goal's details or link/unlink a parent objective.
+- PATCH /goals/{id}/progress -- update progress by percentage (0-100) or status; marks complete at 100%/Completed.
+- POST /goals/{id}/check-ins -- add a dated check-in note.
+- GET /goals/{id}/check-ins -- list a goal's check-ins chronologically.
+- GET /objectives -- list higher-level objectives available to cascade from.
+
+### ARCH-API-004 · approved · source: architecture:endpoints:dashboard_analytics
+
+Dashboard and analytics endpoints for personal, team and executive views.
+
+- GET /dashboard/me -- personal goal dashboard with progress, due dates and flags; cached aggregate.
+- GET /dashboard/team -- manager team view of direct reports' goals and progress; cached aggregate.
+- GET /analytics -- executive read-only org-level analytics (cycle completion, ratings/goal aggregates).
+
+**Related:** ARCH-CP-004
+
+### ARCH-API-005 · approved · source: architecture:endpoints:praise_notifications
+
+Praise and in-app notification endpoints.
+
+- POST /praise -- send a praise note naming a recipient and message; notifies recipient in-app.
+- GET /praise/received -- list praise received by the caller, most recent first.
+- GET /notifications -- list the caller's in-app notifications.
+- PATCH /notifications/{id}/read -- mark/dismiss a notification as read.
+
+**Related:** ARCH-CP-002
+
+### ARCH-DEPLOY-001 · approved · source: architecture:deployment_nodes
+
+Target single-region AWS deployment topology for all components.
+
+- Web App: React 19 SPA served via S3 + CloudFront (single region), static build.
+- API Service: FastAPI 0.115 (Uvicorn), Python 3.12 container on ECS Fargate.
+- Reminder Worker: arq worker on the FastAPI codebase, Python 3.12 container on ECS Fargate.
+- PostgreSQL: Amazon RDS for PostgreSQL 16, managed, encryption at rest, single region.
+- Redis: Amazon ElastiCache for Redis 7 (cache + queue), managed, single region.
+- SendGrid: external SaaS transactional email API.
+
+**Related:** ARCH-COMP-001, ARCH-COMP-002, ARCH-COMP-003, ARCH-COMP-004, ARCH-COMP-005, ARCH-COMP-006, ARCH-COMP-007
+
+### ARCH-TECH-001 · approved · source: architecture:technology_decision:frontend
+
+Frontend: React 19 chosen over Vue/Angular.
+
+Builds the four interaction-heavy surfaces (goal trackers, multi-step forms, dashboards, praise threads) as a responsive SPA served from CloudFront; widest developer pool for a tight deadline. Alternatives considered: Vue, Angular.
+
+**Related:** REQ-STACK-001
+
+### ARCH-TECH-002 · approved · source: architecture:technology_decision:backend
+
+Backend: FastAPI 0.115 chosen over Django REST Framework/Express.
+
+Expresses RBAC, configurable goal/check-in rules and the audit trail clearly, with Pydantic request validation enforcing permission and form checks before data is written. Alternatives considered: Django REST Framework, Express.
+
+**Related:** REQ-STACK-001
+
+### ARCH-TECH-003 · approved · source: architecture:technology_decision:database
+
+Database: PostgreSQL 16 chosen over MySQL/SQL Server.
+
+Enforces the relational model (reporting lines, cascaded goals, objectives, check-ins) and runs dashboard aggregates reliably; jsonb stores audit change-sets and row-level control suits sensitive HR data. Alternatives considered: MySQL, SQL Server.
+
+**Related:** REQ-STACK-001
+
+### ARCH-TECH-004 · approved · source: architecture:technology_decision:cloud
+
+Cloud: AWS chosen over Azure/GCP.
+
+Single-region RDS, ElastiCache and ECS give dependable hosting, backups, access controls and data-residency for one organisation's HR data. Alternatives considered: Azure, GCP.
+
+**Related:** REQ-STACK-001
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start building-blocks -->

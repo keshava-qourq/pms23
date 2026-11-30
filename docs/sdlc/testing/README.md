@@ -3,19 +3,17 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start narrative -->
-### TEST-RUN-CHECKS-2026-11-06 · approved · source: testing:run_checks
+### TEST-SPRINT5-001 · approved · source: testing:Sprint5
 
-_2026-11-06_
+Sprint 5 test run: 94 passed, 5 failing (all 5 are known issues), no earlier-sprint regressions.
 
-An automated check run (type run_checks) completed successfully with all 5 of 5 checks passing. No ticket was associated with this run.
+94 passed / 5 failing (5 known issues); 0 earlier-sprint tests still failing.
 
-Input reports: run_checks (ticket=None): status=succeeded, detail=5/5 checks passed. No further detail is given on what the 5 checks validate, who triggered them, or when relative to the sprint/ticket cycle.
+**Related:** PLAN-SPRINT-5, DEV-US-012, DEV-US-014
 
-### TEST-E2E-2026-11-06 · draft · source: testing:e2e
+### TEST-E2E-LATEST · draft · source: testing:E2E:latest
 
-_2026-11-06_
+Latest end-to-end run reported no tests executed (0/0 passed), targeting the app booted from the repository in the sandbox.
 
-The latest end-to-end test run reports a 'no_tests' result: 0 of 0 tests executed, against the sandbox target environment.
-
-Input reports: Latest E2E run: no_tests, 0/0 passed, target sandbox. This indicates no E2E test cases currently exist or were collected for execution in this run; it is not a pass or fail of functional behavior, simply an absence of executed tests.
+Result: no_tests, 0/0 passed. No further detail provided on why the suite was empty.
 <!-- sdlc:auto:end narrative -->

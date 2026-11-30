@@ -5,161 +5,67 @@
 <!-- sdlc:auto:start narrative -->
 ## Summary
 
-### REQ-SCOPE-001 · draft · source: requirements:scope
+### REQ-STACK-001 · approved · source: requirements:technology_stack
 
-Defines PMS23 as a lightweight-delivery, v2 requirements set covering goal management, employee/reporting-line admin, and praise/recognition for an internal performance management tool.
+Product owner approved a fixed technology stack for PMS23; the design must use exactly these, no substitutions.
 
-Delivery scope: lightweight. Requirements version: 2. Capabilities explicitly in scope: goal creation with SMART/OKR structure, goal progress tracking by percentage or status, goal due dates and periodic check-ins, personal dashboard of an employee's own goals, manual employee records and reporting-line entry by HR, praise and recognition notes. Explicitly out of scope for this release: native mobile apps (iOS/Android); payroll/compensation processing; learning/training management; recruitment/ATS; HRIS or SSO directory integration.
-
-### REQ-TECHSTACK-001 · approved · source: requirements:tech-stack
-
-Product owner approved an exact technology stack: FastAPI backend, AWS cloud, PostgreSQL 16 database, React 19 frontend.
-
-Backend: FastAPI 0.115 — chosen to express role-based access rules, configurable review cycles, cascading goals and audit trail clearly, with built-in request validation for configurable forms/permission checks. Cloud: AWS — chosen for dependable hosting, backups, access controls and single-jurisdiction data residency for sensitive internal HR data, with managed PostgreSQL and room to grow. Database: PostgreSQL 16 — chosen for enforcing highly relational data (employees, reporting lines, cascaded goals, cycles, forms, ratings, feedback), reliable aggregate queries for analytics dashboards, and row-level control/auditability. Frontend: React 19 — chosen for the four interaction-heavy surfaces (goal trackers, multi-step review forms, feedback threads, analytics dashboards) and for developer availability under a tight deadline. Stack to be designed against exactly as specified, no substitutions.
+- Backend: FastAPI 0.115 -- chosen to express RBAC, configurable review cycles, cascading goals and an audit trail clearly and quickly, with built-in request validation for forms/permission checks.
+- Cloud: AWS -- single-jurisdiction hosting with managed PostgreSQL, backups, access controls and data-residency for sensitive internal HR data.
+- Database: PostgreSQL 16 -- enforces the highly relational model (employees, reporting lines, cascaded goals, review cycles, ratings, feedback) and supports reliable aggregate queries for dashboards plus row-level auditability.
+- Frontend: React 19 -- builds four interaction-heavy surfaces (goal trackers, multi-step review forms, feedback threads, analytics dashboards); widest developer pool for a tight deadline.
+Requirements version 2, status approved.
 
 ### REQ-SERVICES-001 · approved · source: requirements:services
 
-Product owner approved three runtime services: SendGrid for transactional email, Redis as a background job queue, and Redis as a dashboard cache.
+Three runtime services were approved: SendGrid for transactional email, and Redis used both as a background job queue and as a dashboard cache.
 
-Email: SendGrid (SaaS, env var SENDGRID_API_KEY) — drives deadline/check-in/feedback/sign-off email reminders. Queue: Redis (container redis:7-alpine, used as a queue) — runs batched, time-based reminder jobs as background work rather than blocking the app. Cache: Redis (container redis:7-alpine) — caches executive/HR analytics dashboard aggregates (goals, ratings, cycle completion) for performance during busy appraisal periods. Required API keys/env vars for the app: REDIS_URL, SENDGRID_API_KEY.
+- Email: SendGrid (SaaS, env SENDGRID_API_KEY) -- drives deadline reminders, goal check-in and feedback-request emails with reliable deliverability for an internal audience.
+- Queue: Redis as a queue (container redis:7-alpine) -- runs time-based/batched reminder and notification jobs as background work rather than blocking requests.
+- Cache: Redis (container redis:7-alpine) -- caches executive/HR analytics aggregates so dashboards stay fast during the appraisal period.
+Required API keys/env vars: REDIS_URL, SENDGRID_API_KEY (placeholders only, no literal values provided).
 
-**Related:** US-012, US-013, US-014
+### REQ-SCOPE-001 · approved · source: requirements:scope
 
-### US-001 · draft · source: requirements:US-001
+Delivery scope is 'lightweight'; the first release explicitly excludes native mobile, payroll/compensation, learning/training management, recruitment/ATS and HRIS/SSO directory integration.
 
-Critical story: any registered user logs in with email/password and is taken to a role-appropriate home screen; incorrect credentials show a generic error; logout ends the session.
+Out of scope -- do not design or build: native mobile apps (iOS/Android); payroll/compensation processing; learning/training management; recruitment/ATS; HRIS or SSO directory integration in the first release.
+In-scope capabilities are documented as individual feature-group requirements (see REQ-FEAT-001 to REQ-FEAT-006).
 
-Priority: critical. Epic: EPIC-001 Access, Authentication & RBAC. AC-001: correct credentials authenticate and route to role-appropriate home screen. AC-002: incorrect password or unknown email is denied with a generic error that does not reveal which field was wrong. AC-003: logout ends the session, requiring re-login. Epic-level assumptions: four roles (employee, manager, HR admin, executive/leadership read-only analytics) assumed, not independently verified; email/password authentication only, no SSO or HRIS directory sync in first release; no payment/billing/subscription functionality exists (internal single-org tool).
+### REQ-FEAT-001 · approved · source: requirements:capability:goal_creation
 
-**Related:** EPIC-001, US-002, US-003, US-017
+In-scope capability: goal creation using a SMART/OKR structure.
 
-### US-002 · draft · source: requirements:US-002
+Capability in scope: 'Goal creation with SMART/OKR structure.'
 
-Critical story: role-based access ensures employees see only their own data, managers see their reporting line, executives get read-only analytics, and HR admins see and manage org-wide records.
+### REQ-FEAT-002 · approved · source: requirements:capability:progress_tracking
 
-Priority: critical. Epic: EPIC-001. AC-004: employee is denied access to another employee's goals/praise detail. AC-005: manager sees own records plus direct reports, not employees outside their reporting line. AC-006: executive/leadership has read-only analytics-level access, cannot edit individual employee records or goals. AC-007: HR admin can view and manage records across the organisation.
+In-scope capability: tracking goal progress either by percentage or by status.
 
-**Related:** EPIC-001, US-001, US-004, US-005, US-013, US-014
+Capability in scope: 'Goal progress tracking by percentage or status.'
 
-### US-003 · draft · source: requirements:US-003
+### REQ-FEAT-003 · approved · source: requirements:capability:due_dates_checkins
 
-Medium-priority story: users can reset a forgotten password via a time-limited email link without contacting IT.
+In-scope capability: goals carry due dates and periodic check-ins.
 
-Priority: medium. Epic: EPIC-001. AC-008: requesting a reset for a registered email sends a time-limited reset link. AC-009: setting a new password via a valid, unexpired link that meets password rules updates the password and allows login. AC-010: an expired or already-used reset link is rejected and the user is prompted to request a new one.
+Capability in scope: 'Goal due dates and periodic check-ins.'
 
-**Related:** EPIC-001, US-001
+### REQ-FEAT-004 · approved · source: requirements:capability:personal_dashboard
 
-### US-017 · draft · source: requirements:US-017
+In-scope capability: a personal dashboard showing an employee's own goals.
 
-Low-priority UI cleanup story: remove the role-permission explanatory paragraph from the sign-in form while keeping all other sign-in elements unchanged.
+Capability in scope: 'Personal dashboard of an employee's own goals.'
 
-Priority: low. Epic: EPIC-001. AC-044: the paragraph with class "description" containing the text "PMS23 shows only what your role permits..." is removed from the sign-in form. AC-045: email field, password field, submit button and forgot-password link remain unchanged in behaviour and position after the text is removed.
+### REQ-FEAT-005 · approved · source: requirements:capability:employee_records
 
-**Related:** EPIC-001, US-001
+In-scope capability: HR manually enters employee records and reporting lines (no HRIS/SSO sync in this release).
 
-### US-004 · draft · source: requirements:US-004
+Capability in scope: 'Manual employee records and reporting-line entry by HR.'
 
-Critical story: HR admins manually create, edit and deactivate employee records since there is no HRIS integration.
+### REQ-FEAT-006 · approved · source: requirements:capability:praise
 
-Priority: critical. Epic: EPIC-002 Employee Records & Reporting-Line Management. AC-011: creating a record with name, email, role saves it and enables goal/reporting-line assignment. AC-012: editing details (name, email, role) updates and reflects across the app. AC-013: deactivating a departed employee's record blocks their login while preserving historical goals/praise for reporting. Epic assumption: performance/employee data treated as sensitive HR data; GDPR-style practices (access control, retention, export/delete, audit trail) assumed for an unspecified single jurisdiction.
+In-scope capability: lightweight praise and recognition notes between colleagues.
 
-**Related:** EPIC-002, US-005, US-006
-
-### US-005 · draft · source: requirements:US-005
-
-Critical story: HR admins assign managers and build the reporting-line structure that drives manager visibility and access control.
-
-Priority: critical. Epic: EPIC-002. AC-014: setting an employee's manager makes them a direct report of that manager. AC-015: reassigning to a different manager updates the reporting line and revokes the previous manager's access to that employee's data. AC-016: an assignment that would create a reporting cycle (e.g. A reports to B and B reports to A) is prevented with an error.
-
-**Related:** EPIC-002, US-004, US-002
-
-### US-006 · draft · source: requirements:US-006
-
-Medium-priority story: HR admins can export or delete an individual's personal data and view an audit trail of record changes for data-protection compliance.
-
-Priority: medium. Epic: EPIC-002. AC-017: requesting an export produces a file with the person's personal and performance data. AC-018: an approved deletion request removes/anonymises identifying data and is recorded in the audit trail. AC-019: the audit trail shows who changed employee records or reporting lines, and when. Assumption: GDPR-style retention/export/delete is assumed because the organisation's region was not specified.
-
-**Related:** EPIC-002, US-004, US-005
-
-### US-007 · draft · source: requirements:US-007
-
-Critical story: an employee creates a SMART/OKR-style goal with title, description, measurable target and due date.
-
-Priority: critical. Epic: EPIC-003 Goal Setting (SMART/OKR). AC-020: a goal with title, description, measurable target/metric and due date is saved and linked to the creating employee. AC-021: omitting a required field (e.g. title, due date) blocks saving and prompts completion. AC-022: editing title, description, target or due date saves the changes. Epic assumption: SMART/OKR-style structure (specific, measurable, target, timeframe) assumed from confirmed understanding; cascading from higher objectives is optional, not mandatory.
-
-**Related:** EPIC-003, US-008, US-009
-
-### US-008 · draft · source: requirements:US-008
-
-High-priority story: managers create or assign goals to their direct reports, restricted to their own reporting line.
-
-Priority: high. Epic: EPIC-003. AC-023: a goal created and assigned to a direct report appears on that report's goal list, attributed to them. AC-024: attempting to assign a goal to someone who is not a direct report is not permitted.
-
-**Related:** EPIC-003, US-005, US-007
-
-### US-009 · draft · source: requirements:US-009
-
-Medium-priority story: employees or managers can optionally link a goal to a higher-level manager or company objective to show contribution, but linking is not required.
-
-Priority: medium. Epic: EPIC-003. AC-025: linking a goal to an existing higher-level objective shows that parent objective on the goal. AC-026: choosing not to link a goal still saves it as a valid standalone goal.
-
-**Related:** EPIC-003, US-007, US-008
-
-### US-010 · draft · source: requirements:US-010
-
-High-priority story: goal owners update progress as a percentage (0-100) or a status value, with completion recorded when done.
-
-Priority: high. Epic: EPIC-004 Goal Progress Tracking, Due Dates & Check-ins. AC-027: setting percentage-based completion between 0 and 100 is saved and displayed. AC-028: changing status (e.g. Not started, In progress, Completed, Blocked) is saved and displayed. AC-029: reaching 100% or Completed status marks the goal complete and records a completion date.
-
-**Related:** EPIC-004, US-007, US-013
-
-### US-011 · draft · source: requirements:US-011
-
-Medium-priority story: goal owners add dated check-in notes to maintain an ongoing progress/blocker record, shown in chronological order.
-
-Priority: medium. Epic: EPIC-004. AC-030: a check-in note is saved with its date and author and appears in the goal's check-in history. AC-031: multiple check-ins are displayed in chronological order.
-
-**Related:** EPIC-004, US-007
-
-### US-012 · draft · source: requirements:US-012
-
-High-priority story: goal owners receive email and in-app reminders for approaching due dates and overdue check-ins.
-
-Priority: high. Epic: EPIC-004. AC-032: when the reminder schedule runs for an approaching due date or overdue check-in, the owner receives both an email and an in-app notification. AC-033: if the email-sending service credential is not configured, the in-app notification is still created and the email failure is logged. AC-034: unread in-app notifications can be viewed and dismissed. Assumption: email reminders require an email-sending service credential (e.g. SendGrid/SMTP API key) to be provisioned; in-app notifications are provided regardless.
-
-**Related:** EPIC-004, US-010, US-011
-
-### US-013 · draft · source: requirements:US-013
-
-High-priority story: employees see a personal dashboard of their own goals with progress, due dates, and flags for overdue/due-soon items, plus an empty state when no goals exist.
-
-Priority: high. Epic: EPIC-005 Personal Goal Dashboard. AC-035: dashboard shows goals with progress (percentage or status) and due dates. AC-036: overdue or due-soon goals are highlighted/flagged. AC-037: an employee with no goals sees an empty state inviting them to create one.
-
-**Related:** EPIC-005, US-007, US-010
-
-### US-014 · draft · source: requirements:US-014
-
-Medium-priority story: managers view a team view of their direct reports' goals and progress, restricted to their own reporting line.
-
-Priority: medium. Epic: EPIC-005. AC-038: team view shows each direct report's goals and progress. AC-039: attempting to view goals of an employee outside the reporting line is denied.
-
-**Related:** EPIC-005, US-002, US-005
-
-### US-015 · draft · source: requirements:US-015
-
-Medium-priority story: employees or managers send a praise/recognition note naming a recipient and message, with required-field validation.
-
-Priority: medium. Epic: EPIC-006 Praise & Recognition (peer/360 feedback, 1:1 notes and structured reviews are explicitly out of scope for this MVP). AC-040: creating a praise note with a recipient and message saves it and notifies the recipient in-app. AC-041: leaving recipient or message empty blocks saving and prompts completion.
-
-**Related:** EPIC-006, US-016
-
-### US-016 · draft · source: requirements:US-016
-
-Low-priority story: employees view praise they have received, most recent first, with an empty state when none exists.
-
-Priority: low. Epic: EPIC-006. AC-042: praise view shows each received note with message and sender, ordered most recent first. AC-043: an employee with no received praise sees an empty state.
-
-**Related:** EPIC-006, US-015
+Capability in scope: 'Praise and recognition notes.'
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start summary -->
