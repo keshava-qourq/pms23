@@ -16,8 +16,8 @@ performance management system
 | [Requirements](requirements/README.md) | v2 approved |
 | [Architecture](architecture/README.md) | 23 entries |
 | [Planning](planning/README.md) | 12 entries |
-| [Development](development/README.md) | 18 entries |
-| [Testing](testing/README.md) | 2 entries |
+| [Development](development/README.md) | 0 entries |
+| [Testing](testing/README.md) | 0 entries |
 | [Deployment](deployment/README.md) | 0 entries |
 | [Maintenance](maintenance/README.md) | 0 entries |
 | [Data model](architecture/data-model.md) | generated |

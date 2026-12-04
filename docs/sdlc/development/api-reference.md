@@ -5,14 +5,14 @@
 <!-- sdlc:auto:start endpoints -->
 | Method | Path | Handler | Source | Summary |
 |---|---|---|---|---|
-| GET | /analytics | analytics | `backend/app/routers/analytics.py:10` | — |
+| GET | /analytics | analytics | `backend/app/routers/analytics.py:12` | — |
 | GET | /audit-log | list_audit_log | `backend/app/routers/audit.py:21` | — |
 | POST | /auth/login | login | `backend/app/routers/auth.py:48` | — |
 | POST | /auth/logout | logout | `backend/app/routers/auth.py:66` | — |
 | POST | /auth/password-reset/confirm | confirm_password_reset | `backend/app/routers/auth.py:84` | — |
 | POST | /auth/password-reset/request | request_password_reset | `backend/app/routers/auth.py:75` | — |
-| GET | /dashboard/me | personal_dashboard | `backend/app/routers/dashboard.py:26` | — |
-| GET | /dashboard/team | team_dashboard | `backend/app/routers/dashboard.py:33` | — |
+| GET | /dashboard/me | personal_dashboard | `backend/app/routers/dashboard.py:25` | — |
+| GET | /dashboard/team | team_dashboard | `backend/app/routers/dashboard.py:52` | — |
 | POST | /employees | create_employee | `backend/app/routers/employees.py:34` | — |
 | PUT | /employees/{id} | update_employee | `backend/app/routers/employees.py:72` | — |
 | POST | /employees/{id}/deactivate | deactivate_employee | `backend/app/routers/employees.py:103` | — |
@@ -20,12 +20,12 @@
 | PUT | /employees/{id}/manager | set_manager | `backend/app/routers/employees.py:126` | — |
 | DELETE | /employees/{id}/personal-data | delete_personal_data | `backend/app/routers/employees.py:229` | — |
 | GET | /employees/{id}/reports | list_direct_reports | `backend/app/routers/employees.py:161` | — |
-| GET | /goals | list_goals | `backend/app/routers/goals.py:90` | — |
-| POST | /goals | create_goal | `backend/app/routers/goals.py:48` | — |
-| PUT | /goals/{id} | update_goal | `backend/app/routers/goals.py:106` | — |
-| GET | /goals/{id}/check-ins | list_check_ins | `backend/app/routers/goals.py:176` | — |
-| POST | /goals/{id}/check-ins | add_check_in | `backend/app/routers/goals.py:156` | — |
-| PATCH | /goals/{id}/progress | update_goal_progress | `backend/app/routers/goals.py:135` | — |
+| GET | /goals | list_goals | `backend/app/routers/goals.py:92` | — |
+| POST | /goals | create_goal | `backend/app/routers/goals.py:50` | — |
+| PUT | /goals/{id} | update_goal | `backend/app/routers/goals.py:108` | — |
+| GET | /goals/{id}/check-ins | list_check_ins | `backend/app/routers/goals.py:179` | — |
+| POST | /goals/{id}/check-ins | add_check_in | `backend/app/routers/goals.py:159` | — |
+| PATCH | /goals/{id}/progress | update_goal_progress | `backend/app/routers/goals.py:137` | — |
 | GET | /health | health | `backend/app/main.py:59` | Liveness probe, and the only route here that is not a stub. |
 | GET | /notifications | list_notifications | `backend/app/routers/notifications.py:22` | — |
 | PATCH | /notifications/{id}/read | mark_notification_read | `backend/app/routers/notifications.py:50` | — |
@@ -41,5 +41,5 @@
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `21d34de`
+Generated from commit `72f7aab`
 <!-- sdlc:auto:end source -->

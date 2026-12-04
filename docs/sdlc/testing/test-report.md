@@ -21,9 +21,16 @@ Passed: 0 · Failed: 0 · Skipped: 0 · Flaky: 0 · Total: 0
 <!-- sdlc:auto:end unit -->
 
 <!-- sdlc:auto:start dev-checks -->
-### Sprint 6
+### Sprint —
 
 _No test steps recorded._
+
+### Sprint 6
+
+| Step | Status | Ticket | Finished |
+|---|---|---|---|
+| write_tests | succeeded | US-010 | 2026-12-04 |
+| write_tests | succeeded | US-013 | 2026-12-04 |
 
 ### Sprint 5
 
