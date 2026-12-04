@@ -20,6 +20,18 @@ NOTIFICATION_FORBIDDEN = HTTPException(
     detail="You cannot access another user's notification",
 )
 
+# ---- goals ------------------------------------------------------------
+
+GOAL_NOT_FOUND = HTTPException(
+    status_code=status.HTTP_404_NOT_FOUND,
+    detail="Goal not found",
+)
+
+GOAL_PROGRESS_FORBIDDEN = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="You cannot update the progress of a goal you do not own",
+)
+
 # ---- dashboard ------------------------------------------------------------
 
 TEAM_DASHBOARD_EMPLOYEE_NOT_FOUND = HTTPException(

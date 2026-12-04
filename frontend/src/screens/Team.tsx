@@ -30,20 +30,7 @@ interface TeamResponse {
 
 type Phase = "loading" | "ready" | "error" | "forbidden";
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function formatDueDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -92,9 +79,7 @@ export default function Screen() {
   if (phase === "forbidden") {
     return (
       <div className="px-6 py-8">
-        <p role="alert">
-          You cannot view the goals of an employee outside your reporting line.
-        </p>
+        <p role="alert">You cannot view the goals of an employee outside your reporting line.</p>
       </div>
     );
   }

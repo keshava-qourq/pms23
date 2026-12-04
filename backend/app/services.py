@@ -7,6 +7,7 @@ what the running deployment can actually reach.
 
 import os
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -79,3 +80,33 @@ def team_dashboard_reports(db: Session, employee_id: uuid.UUID) -> list[dict[str
         )
     set_cached(cache_key, result, TEAM_DASHBOARD_CACHE_TTL_SECONDS)
     return result
+
+
+# ---- goal progress (US-010) -------------------------------------------------
+
+COMPLETED_STATUS = "Completed"
+
+
+def apply_goal_progress_update(
+    goal: models.Goal,
+    *,
+    progress_percent: int | None,
+    status: str | None,
+) -> models.Goal:
+    """AC-027/AC-028: save a percentage or status update on `goal`. AC-029:
+    reaching 100% (for a percentage goal) or Completed (for a status goal)
+    marks the goal complete and records its completion date, once, the
+    first time that threshold is reached."""
+    if progress_percent is not None:
+        goal.progress_percent = progress_percent
+    if status is not None:
+        goal.status = status
+
+    reached_completion = goal.progress_percent == 100 or goal.status == COMPLETED_STATUS
+    if reached_completion:
+        if goal.completed_at is None:
+            goal.completed_at = datetime.now(UTC)
+    else:
+        goal.completed_at = None
+
+    return goal

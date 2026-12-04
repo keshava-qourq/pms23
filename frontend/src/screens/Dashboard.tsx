@@ -83,8 +83,8 @@ export default function Screen() {
           <div className="mt-3">
             <p className="text-sm font-medium">No reminders right now</p>
             <p className="mt-1 text-sm text-neutral-400">
-              When a due date comes close or a check-in slips past its cadence, the reminder
-              appears here.
+              When a due date comes close or a check-in slips past its cadence, the reminder appears
+              here.
             </p>
           </div>
         ) : (
