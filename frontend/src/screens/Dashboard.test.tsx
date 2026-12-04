@@ -30,6 +30,125 @@ function renderDashboard() {
   );
 }
 
+function dashboardGoal(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "goal-1",
+    title: "Cut onboarding drop-off from 34% to 20%",
+    progress_type: "percent",
+    progress_percent: 55,
+    status: "In progress",
+    due_date: "2026-12-19",
+    is_overdue: false,
+    is_due_soon: false,
+    ...overrides,
+  };
+}
+
+function routeFetch(notifications: unknown[], dashboard: unknown) {
+  return vi.fn((url: string) => {
+    if (url.includes("/dashboard/me")) return Promise.resolve(jsonResponse(dashboard));
+    if (url.includes("/notifications")) return Promise.resolve(jsonResponse(notifications));
+    return Promise.resolve(jsonResponse({}));
+  });
+}
+
+describe("Dashboard personal goals panel", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("[AC-035] shows a loading state while GET /dashboard/me is in flight", async () => {
+    let resolveFetch: (value: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url.includes("/dashboard/me")) return pending;
+        return Promise.resolve(jsonResponse([]));
+      }),
+    );
+
+    renderDashboard();
+
+    expect(screen.getAllByText(/loading your goals/i).length).toBeGreaterThan(0);
+
+    resolveFetch(jsonResponse({ goals: [], has_goals: false }));
+    await screen.findByText("No goals yet");
+  });
+
+  it("[AC-035] shows goals with their progress and due date on success", async () => {
+    const goal = dashboardGoal();
+    vi.stubGlobal("fetch", routeFetch([], { goals: [goal], has_goals: true }));
+
+    renderDashboard();
+
+    expect(await screen.findByText(goal.title)).toBeInTheDocument();
+    expect(screen.getByText("55%")).toBeInTheDocument();
+    expect(screen.getByText("Due 19 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("[AC-036] flags an overdue goal", async () => {
+    const goal = dashboardGoal({ is_overdue: true });
+    vi.stubGlobal("fetch", routeFetch([], { goals: [goal], has_goals: true }));
+
+    renderDashboard();
+
+    await screen.findByText(goal.title);
+    expect(screen.getByText("Overdue")).toBeInTheDocument();
+  });
+
+  it("[AC-036] flags a goal that is due soon", async () => {
+    const goal = dashboardGoal({ is_due_soon: true });
+    vi.stubGlobal("fetch", routeFetch([], { goals: [goal], has_goals: true }));
+
+    renderDashboard();
+
+    await screen.findByText(goal.title);
+    expect(screen.getByText("Due soon")).toBeInTheDocument();
+  });
+
+  it("[AC-037] shows an empty state inviting me to create a goal when I have none", async () => {
+    vi.stubGlobal("fetch", routeFetch([], { goals: [], has_goals: false }));
+
+    renderDashboard();
+
+    expect(await screen.findByText("No goals yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Create your first goal to start tracking your progress."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create a goal" })).toBeInTheDocument();
+  });
+
+  it("[AC-035] shows an error state when GET /dashboard/me fails and retries on request", async () => {
+    const goal = dashboardGoal();
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url.includes("/dashboard/me")) {
+          calls += 1;
+          if (calls === 1) return Promise.resolve(new Response(null, { status: 500 }));
+          return Promise.resolve(jsonResponse({ goals: [goal], has_goals: true }));
+        }
+        return Promise.resolve(jsonResponse([]));
+      }),
+    );
+
+    renderDashboard();
+
+    const alert = await screen.findByRole("alert", undefined, { timeout: 3000 });
+    expect(alert).toHaveTextContent(/couldn.t load your goals/i);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /retry/i, hidden: true }));
+
+    expect(await screen.findByText(goal.title)).toBeInTheDocument();
+  });
+});
+
 describe("Dashboard reminders panel", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -98,8 +217,15 @@ describe("Dashboard reminders panel", () => {
 
   it("[AC-034] shows an error state when GET /notifications fails and retries on request", async () => {
     const unread = notification();
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 500 }));
-    fetchMock.mockResolvedValueOnce(jsonResponse([unread]));
+    let notificationsCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/dashboard/me")) {
+        return Promise.resolve(jsonResponse({ goals: [], has_goals: false }));
+      }
+      notificationsCalls += 1;
+      if (notificationsCalls === 1) return Promise.resolve(new Response(null, { status: 500 }));
+      return Promise.resolve(jsonResponse([unread]));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderDashboard();
@@ -108,10 +234,10 @@ describe("Dashboard reminders panel", () => {
     expect(alert).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /retry/i }));
+    await user.click(screen.getByRole("button", { name: /retry/i, hidden: true }));
 
     expect(await screen.findByText(unread.message as string)).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(notificationsCalls).toBe(2);
   });
 
   it("[AC-034] surfaces an inline error and keeps the reminder when the dismiss call fails", async () => {

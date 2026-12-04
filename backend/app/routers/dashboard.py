@@ -15,19 +15,21 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.database import get_db
-from app.schemas import StubResponse
+from app.schemas import PersonalDashboardResponse
 from app.scoping import is_in_reporting_line
 from app.security import get_current_user
-from app.services import team_dashboard_reports
+from app.services import personal_dashboard_goals, team_dashboard_reports
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
-@router.get("/me", response_model=StubResponse)
+@router.get("/me", response_model=PersonalDashboardResponse)
 async def personal_dashboard(
+    db: Session = Depends(get_db),  # noqa: B008
     current_user: models.User = Depends(get_current_user),  # noqa: B008
-) -> StubResponse:
-    return StubResponse(endpoint="GET /dashboard/me")
+) -> PersonalDashboardResponse:
+    goals = personal_dashboard_goals(db, current_user.id)
+    return PersonalDashboardResponse(goals=goals, has_goals=len(goals) > 0)
 
 
 @router.get("/team")

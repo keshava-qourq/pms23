@@ -194,3 +194,158 @@ def test_team_dashboard_requires_a_bearer_token(client: TestClient) -> None:
     response = client.get("/dashboard/team")
 
     assert response.status_code == 401
+
+
+# ============================================================================
+# AC-035: an employee sees their own goals with progress and due dates
+# ============================================================================
+
+
+def test_ac035_personal_dashboard_shows_own_goals_progress_and_due_dates(
+    client: TestClient, db_session: Session
+) -> None:
+    employee = _create_user(db_session, email="ac035-emp@example.com")
+    goal = _make_goal(
+        db_session,
+        owner=employee,
+        title="Improve sales pipeline",
+        progress_percent=40,
+        due_date=datetime.date(2026, 12, 20),
+    )
+    token = _login(client, "ac035-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["has_goals"] is True
+    assert len(body["goals"]) == 1
+    returned = body["goals"][0]
+    assert returned["title"] == goal.title
+    assert returned["progress_percent"] == 40
+    assert returned["due_date"] == "2026-12-20"
+
+
+def test_ac035_personal_dashboard_only_shows_the_callers_own_goals(
+    client: TestClient, db_session: Session
+) -> None:
+    _create_user(db_session, email="ac035b-emp@example.com")
+    other = _create_user(db_session, email="ac035b-other@example.com")
+    _make_goal(db_session, owner=other, title="Someone else's goal")
+    token = _login(client, "ac035b-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    assert response.status_code == 200
+    assert response.json()["goals"] == []
+
+
+# ============================================================================
+# AC-036: overdue and due-soon goals are flagged distinctly
+# ============================================================================
+
+
+def test_ac036_overdue_goal_is_flagged_overdue(client: TestClient, db_session: Session) -> None:
+    employee = _create_user(db_session, email="ac036-emp@example.com")
+    today = datetime.datetime.now(datetime.UTC).date()
+    _make_goal(
+        db_session,
+        owner=employee,
+        title="Finish report",
+        due_date=today - datetime.timedelta(days=4),
+    )
+    token = _login(client, "ac036-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    goals = response.json()["goals"]
+    assert goals[0]["is_overdue"] is True
+    assert goals[0]["is_due_soon"] is False
+
+
+def test_ac036_goal_due_within_a_week_is_flagged_due_soon(
+    client: TestClient, db_session: Session
+) -> None:
+    employee = _create_user(db_session, email="ac036b-emp@example.com")
+    today = datetime.datetime.now(datetime.UTC).date()
+    _make_goal(
+        db_session,
+        owner=employee,
+        title="Draft budget",
+        due_date=today + datetime.timedelta(days=2),
+    )
+    token = _login(client, "ac036b-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    goals = response.json()["goals"]
+    assert goals[0]["is_overdue"] is False
+    assert goals[0]["is_due_soon"] is True
+
+
+def test_ac036_goal_far_from_due_date_carries_no_flag(
+    client: TestClient, db_session: Session
+) -> None:
+    employee = _create_user(db_session, email="ac036c-emp@example.com")
+    today = datetime.datetime.now(datetime.UTC).date()
+    _make_goal(
+        db_session,
+        owner=employee,
+        title="Long term plan",
+        due_date=today + datetime.timedelta(days=180),
+    )
+    token = _login(client, "ac036c-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    goals = response.json()["goals"]
+    assert goals[0]["is_overdue"] is False
+    assert goals[0]["is_due_soon"] is False
+
+
+def test_ac036_completed_goal_is_never_flagged_even_if_past_due(
+    client: TestClient, db_session: Session
+) -> None:
+    employee = _create_user(db_session, email="ac036d-emp@example.com")
+    today = datetime.datetime.now(datetime.UTC).date()
+    goal = _make_goal(
+        db_session,
+        owner=employee,
+        title="Already done",
+        due_date=today - datetime.timedelta(days=10),
+    )
+    goal.completed_at = datetime.datetime.now(datetime.UTC)
+    db_session.add(goal)
+    db_session.commit()
+    token = _login(client, "ac036d-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    goals = response.json()["goals"]
+    assert goals[0]["is_overdue"] is False
+    assert goals[0]["is_due_soon"] is False
+
+
+# ============================================================================
+# AC-037: no goals produces an empty, invitation-friendly state
+# ============================================================================
+
+
+def test_ac037_employee_with_no_goals_sees_an_empty_state(
+    client: TestClient, db_session: Session
+) -> None:
+    _create_user(db_session, email="ac037-emp@example.com")
+    token = _login(client, "ac037-emp@example.com")
+
+    response = client.get("/dashboard/me", headers=_headers(token))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["goals"] == []
+    assert body["has_goals"] is False
+
+
+def test_personal_dashboard_requires_a_bearer_token(client: TestClient) -> None:
+    response = client.get("/dashboard/me")
+
+    assert response.status_code == 401

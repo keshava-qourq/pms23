@@ -204,6 +204,25 @@ class PraiseRead(BaseModel):
     created_at: datetime
 
 
+# ---- personal dashboard (US-013) -------------------------------------------
+
+
+class PersonalDashboardGoal(BaseModel):
+    id: uuid.UUID
+    title: str
+    progress_type: ProgressType
+    progress_percent: int | None = None
+    status: GoalStatus
+    due_date: date
+    is_overdue: bool
+    is_due_soon: bool
+
+
+class PersonalDashboardResponse(BaseModel):
+    goals: list[PersonalDashboardGoal]
+    has_goals: bool
+
+
 # ---- notifications ------------------------------------------------------------
 
 
