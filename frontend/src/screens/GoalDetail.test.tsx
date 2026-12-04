@@ -264,4 +264,144 @@ describe("GoalDetail screen", () => {
     const status = await screen.findByRole("status");
     expect(status.closest("div")).toHaveTextContent("Parent objective: No parent objective");
   });
+
+  it("[AC-027] saves a percentage between 0 and 100 via PATCH /goals/{id}/progress and displays it", async () => {
+    setSessionUser({ id: "u-self", name: "Priya Raghunathan", email: "p@x.com", role: "employee" });
+    const existing = goal({ progress_type: "percent", progress_percent: 10 });
+    const updated = { ...existing, progress_percent: 75 };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return Promise.resolve(jsonResponse(updated, 200));
+      if (url.endsWith("/goals")) return Promise.resolve(jsonResponse([existing]));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoalDetail />);
+    await screen.findByText(existing.title);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /update progress/i }));
+    const percentInput = screen.getByLabelText(/percentage complete/i);
+    await user.clear(percentInput);
+    await user.type(percentInput, "75");
+    await user.click(screen.getByRole("button", { name: /save progress/i }));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === "PATCH");
+      expect(call).toBeTruthy();
+      expect(call![0]).toContain(`/goals/${existing.id}/progress`);
+      const body = JSON.parse((call![1] as RequestInit).body as string);
+      expect(body).toMatchObject({ progress_percent: 75 });
+    });
+
+    expect(await screen.findByText(/progress: 75%/i)).toBeInTheDocument();
+  });
+
+  it("[AC-027] rejects a percentage outside 0-100 before calling the API", async () => {
+    setSessionUser({ id: "u-self", name: "Priya Raghunathan", email: "p@x.com", role: "employee" });
+    const existing = goal({ progress_type: "percent", progress_percent: 10 });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/goals")) return Promise.resolve(jsonResponse([existing]));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoalDetail />);
+    await screen.findByText(existing.title);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /update progress/i }));
+    const percentInput = screen.getByLabelText(/percentage complete/i);
+    await user.clear(percentInput);
+    await user.type(percentInput, "150");
+    await user.click(screen.getByRole("button", { name: /save progress/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/between 0 and 100/i);
+    const patchCalls = fetchMock.mock.calls.filter(
+      (c) => (c[1] as RequestInit)?.method === "PATCH",
+    );
+    expect(patchCalls.length).toBe(0);
+  });
+
+  it("[AC-028] saves a new status via PATCH /goals/{id}/progress and displays it", async () => {
+    setSessionUser({ id: "u-self", name: "Priya Raghunathan", email: "p@x.com", role: "employee" });
+    const existing = goal({
+      progress_type: "status",
+      status: "Not started",
+      progress_percent: null,
+    });
+    const updated = { ...existing, status: "In progress" };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return Promise.resolve(jsonResponse(updated, 200));
+      if (url.endsWith("/goals")) return Promise.resolve(jsonResponse([existing]));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoalDetail />);
+    await screen.findByText(existing.title);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /update progress/i }));
+    await user.selectOptions(screen.getByLabelText(/^status$/i), "In progress");
+    await user.click(screen.getByRole("button", { name: /save progress/i }));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === "PATCH");
+      expect(call).toBeTruthy();
+      const body = JSON.parse((call![1] as RequestInit).body as string);
+      expect(body).toMatchObject({ status: "In progress" });
+    });
+
+    expect(await screen.findByText(/status: in progress/i)).toBeInTheDocument();
+  });
+
+  it("[AC-029] setting progress to 100% marks the goal complete and shows its completion date", async () => {
+    setSessionUser({ id: "u-self", name: "Priya Raghunathan", email: "p@x.com", role: "employee" });
+    const existing = goal({ progress_type: "percent", progress_percent: 90, completed_at: null });
+    const updated = { ...existing, progress_percent: 100, completed_at: "2026-12-04T00:00:00" };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return Promise.resolve(jsonResponse(updated, 200));
+      if (url.endsWith("/goals")) return Promise.resolve(jsonResponse([existing]));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoalDetail />);
+    await screen.findByText(existing.title);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /update progress/i }));
+    const percentInput = screen.getByLabelText(/percentage complete/i);
+    await user.clear(percentInput);
+    await user.type(percentInput, "100");
+    await user.click(screen.getByRole("button", { name: /save progress/i }));
+
+    expect(await screen.findByText(/completed on 2026-12-04t00:00:00/i)).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(/goal marked complete/i);
+  });
+
+  it("[AC-027] a failed save shows an error and keeps the previous progress displayed", async () => {
+    setSessionUser({ id: "u-self", name: "Priya Raghunathan", email: "p@x.com", role: "employee" });
+    const existing = goal({ progress_type: "percent", progress_percent: 10 });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return Promise.resolve(new Response(null, { status: 500 }));
+      if (url.endsWith("/goals")) return Promise.resolve(jsonResponse([existing]));
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoalDetail />);
+    await screen.findByText(existing.title);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /update progress/i }));
+    const percentInput = screen.getByLabelText(/percentage complete/i);
+    await user.clear(percentInput);
+    await user.type(percentInput, "50");
+    await user.click(screen.getByRole("button", { name: /save progress/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/something went wrong/i);
+    expect(screen.getByText(/progress: 10%/i)).toBeInTheDocument();
+  });
 });

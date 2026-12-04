@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.database import get_db
+from app.errors import GOAL_NOT_FOUND, GOAL_PROGRESS_FORBIDDEN
 from app.schemas import (
     CheckInCreate,
     CheckInRead,
@@ -17,6 +18,7 @@ from app.schemas import (
 )
 from app.scoping import is_in_reporting_line
 from app.security import get_current_user
+from app.services import apply_goal_progress_update
 
 router = APIRouter(tags=["goals"])
 
@@ -24,7 +26,7 @@ router = APIRouter(tags=["goals"])
 def _get_goal_or_404(db: Session, goal_id: uuid.UUID) -> models.Goal:
     goal = db.query(models.Goal).filter(models.Goal.id == goal_id).first()
     if goal is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
+        raise GOAL_NOT_FOUND
     return goal
 
 
@@ -140,13 +142,14 @@ async def update_goal_progress(
     current_user: models.User = Depends(get_current_user),  # noqa: B008
 ) -> models.Goal:
     goal = _get_goal_or_404(db, id)
-    if not _can_access_goal(db, current_user, goal):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    if goal.owner_id != current_user.id:
+        raise GOAL_PROGRESS_FORBIDDEN
 
-    if payload.progress_percent is not None:
-        goal.progress_percent = payload.progress_percent
-    if payload.status is not None:
-        goal.status = payload.status
+    apply_goal_progress_update(
+        goal,
+        progress_percent=payload.progress_percent,
+        status=payload.status,
+    )
 
     db.commit()
     db.refresh(goal)

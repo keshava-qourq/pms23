@@ -59,6 +59,8 @@ interface Confirmation {
   parentName: string;
 }
 
+const GOAL_STATUSES = ["Not started", "In progress", "Completed", "Blocked"] as const;
+
 // apiFetch throws `Error("${method} ${path} failed: ${status}")` on a
 // non-2xx response; this pulls the status back out so a 403 can be told
 // apart from a 422 without touching api.ts.
@@ -87,6 +89,13 @@ export default function Screen() {
   const [permissionError, setPermissionError] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [confirmation, setConfirmation] = React.useState<Confirmation | null>(null);
+
+  const [progressEditingId, setProgressEditingId] = React.useState<string | null>(null);
+  const [progressPercent, setProgressPercent] = React.useState("");
+  const [progressStatus, setProgressStatus] = React.useState<string>(GOAL_STATUSES[0]);
+  const [progressError, setProgressError] = React.useState("");
+  const [progressSaving, setProgressSaving] = React.useState(false);
+  const [progressSavedId, setProgressSavedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let alive = true;
@@ -163,6 +172,60 @@ export default function Screen() {
     setForm(EMPTY_FORM);
     setFieldError("");
     setPermissionError(false);
+  };
+
+  const startProgressEdit = (goalToEdit: Goal) => {
+    setProgressEditingId(goalToEdit.id);
+    setProgressPercent(
+      goalToEdit.progress_percent !== null && goalToEdit.progress_percent !== undefined
+        ? String(goalToEdit.progress_percent)
+        : "",
+    );
+    setProgressStatus(goalToEdit.status ?? GOAL_STATUSES[0]);
+    setProgressError("");
+    setProgressSavedId(null);
+  };
+
+  const cancelProgressEdit = () => {
+    setProgressEditingId(null);
+    setProgressPercent("");
+    setProgressStatus(GOAL_STATUSES[0]);
+    setProgressError("");
+  };
+
+  const onSubmitProgress = async (e: React.FormEvent, targetGoal: Goal) => {
+    e.preventDefault();
+    setProgressError("");
+    setProgressSavedId(null);
+
+    const body: Record<string, unknown> = {};
+    if (targetGoal.progress_type === "percent") {
+      const value = Number(progressPercent);
+      // AC-027: the saved percentage must be between 0 and 100.
+      if (progressPercent.trim() === "" || Number.isNaN(value) || value < 0 || value > 100) {
+        setProgressError("Enter a percentage between 0 and 100.");
+        return;
+      }
+      body.progress_percent = value;
+    } else {
+      // AC-028: the saved status must be one of the known statuses.
+      body.status = progressStatus;
+    }
+
+    setProgressSaving(true);
+    try {
+      const updated = await apiFetch<Goal>(`/goals/${targetGoal.id}/progress`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      setGoals((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+      setProgressSavedId(updated.id);
+      setProgressEditingId(null);
+    } catch {
+      setProgressError("Something went wrong saving this goal's progress. Try again.");
+    } finally {
+      setProgressSaving(false);
+    }
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -255,18 +318,105 @@ export default function Screen() {
         {goals.length > 0 ? (
           <ul className="space-y-2">
             {goals.map((g) => (
-              <li
-                key={g.id}
-                className="flex items-center justify-between gap-4 border-b border-neutral-700 pb-2"
-              >
-                <span>{g.title}</span>
-                <button
-                  type="button"
-                  onClick={() => startEdit(g)}
-                  className="rounded border border-neutral-600 px-3 py-1 text-sm"
-                >
-                  Edit
-                </button>
+              <li key={g.id} className="border-b border-neutral-700 pb-2">
+                <div className="flex items-center justify-between gap-4">
+                  <span>{g.title}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(g)}
+                      className="rounded border border-neutral-600 px-3 py-1 text-sm"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startProgressEdit(g)}
+                      className="rounded border border-neutral-600 px-3 py-1 text-sm"
+                    >
+                      Update progress
+                    </button>
+                  </div>
+                </div>
+
+                <p className="mt-1 text-sm text-neutral-400">
+                  {g.progress_type === "percent"
+                    ? `Progress: ${g.progress_percent ?? 0}%`
+                    : `Status: ${g.status ?? "Not started"}`}
+                  {g.completed_at ? ` · Completed on ${g.completed_at}` : ""}
+                </p>
+
+                {progressEditingId === g.id ? (
+                  <form
+                    className="mt-3 flex items-end gap-3"
+                    onSubmit={(e) => onSubmitProgress(e, g)}
+                  >
+                    {progressError ? (
+                      <p role="alert" className="text-sm text-red-400">
+                        {progressError}
+                      </p>
+                    ) : null}
+                    {g.progress_type === "percent" ? (
+                      <div>
+                        <label htmlFor={`goal-progress-percent-${g.id}`} className={labelClass}>
+                          Percentage complete
+                        </label>
+                        <input
+                          id={`goal-progress-percent-${g.id}`}
+                          type="text"
+                          value={progressPercent}
+                          onChange={(e) => {
+                            setProgressPercent(e.target.value);
+                            setProgressError("");
+                          }}
+                          className={fieldClass}
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label htmlFor={`goal-progress-status-${g.id}`} className={labelClass}>
+                          Status
+                        </label>
+                        <select
+                          id={`goal-progress-status-${g.id}`}
+                          value={progressStatus}
+                          onChange={(e) => {
+                            setProgressStatus(e.target.value);
+                            setProgressError("");
+                          }}
+                          className={fieldClass}
+                        >
+                          {GOAL_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={progressSaving}
+                      className="rounded bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                    >
+                      Save progress
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelProgressEdit}
+                      className="text-sm text-neutral-400"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : null}
+
+                {progressSavedId === g.id ? (
+                  <p role="status" className="mt-2 text-sm text-emerald-400">
+                    Progress saved
+                    {g.completed_at ? ` — goal marked complete on ${g.completed_at}` : ""}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>

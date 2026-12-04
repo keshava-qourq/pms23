@@ -146,9 +146,7 @@ def test_tc001_manager_retrieves_team_view_showing_direct_reports_goals_and_prog
     assert any(g["title"] == alice_goal.title and g["progress_percent"] == 40 for g in alice_goals)
     bob_goals = reports_by_name["Bob Stone"]["goals"]
     assert any(
-        g["title"] == bob_goal.title
-        and g["progress_percent"] == 100
-        and g["status"] == "Completed"
+        g["title"] == bob_goal.title and g["progress_percent"] == 100 and g["status"] == "Completed"
         for g in bob_goals
     )
 
